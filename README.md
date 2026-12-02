@@ -17,13 +17,14 @@ enough for it to disappear from every watch.
 
 - state: number of devices that are not fine (low, critical, empty, offline)
 - `detail`: one row per device
-  `{modele, appareil, entite, niveau, derniere_valeur, etat, tension}`
-  with `etat` in `ok | bas | critique | vide | hors_ligne`
-- `seuils`: `{bas, critique, vide}`
-- `etiquette`, `maj`
+  `{model, device, entity, level, last_value, state, voltage}`
+  with
+  - `state` in `ok | low | critical | empty | offline`
+- `thresholds`: `{low, critical, empty}`
+- `label`, `updated`
 
-`vide` and `hors_ligne` mean the device stopped reporting. The integration keeps
-the last level it saw, so `derniere_valeur` tells a dead battery from a radio
+`empty` and `offline` mean the device stopped reporting. The integration keeps
+the last level it saw, so `last_value` tells a dead battery from a radio
 dropout: a device that went silent after falling under the "likely empty"
 threshold is reported as `vide`, everything else as `hors_ligne`.
 

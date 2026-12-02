@@ -30,4 +30,4 @@ UNAVAILABLE = ("unavailable", "unknown")
 
 #: where the integration serves its card, and the version used to bust the cache
 CARD_URL = "/battery_watch/battery-watch-card.js"
-CARD_VERSION = "0.1.2"
+CARD_VERSION = "0.2.0"

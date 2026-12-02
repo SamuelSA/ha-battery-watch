@@ -4,8 +4,8 @@
  * The card reads the sensor published by the battery_watch integration:
  *   state    : number of devices needing attention
  *   attributes.detail : one row per device
- *     { modele, appareil, entite, niveau, derniere_valeur, etat, tension }
- *   attributes.seuils : { bas, critique, vide }
+ *     { model, device, entity, level, last_value, state, voltage }
+ *   attributes.thresholds : { low, critical, empty }
  *
  * Nothing else is required. Rows appear and disappear with the label the sensor
  * watches, so the card never needs a list of devices.
@@ -49,10 +49,10 @@ const STRINGS = {
 
 const STATE_COLOURS = {
   ok: 'var(--bw-ok)',
-  bas: 'var(--bw-warn)',
-  critique: 'var(--bw-bad)',
-  vide: 'var(--bw-bad)',
-  hors_ligne: 'var(--bw-off)',
+  low: 'var(--bw-warn)',
+  critical: 'var(--bw-bad)',
+  empty: 'var(--bw-bad)',
+  offline: 'var(--bw-off)',
 };
 
 const STYLE = `
@@ -171,8 +171,8 @@ class BatteryWatchCard extends HTMLElement {
 
   _thresholds() {
     const state = this._hass.states[this._config.entity];
-    const fromSensor = state && state.attributes.seuils;
-    return { bas: 20, critique: 10, vide: 30, ...(fromSensor || {}), ...(this._config.thresholds || {}) };
+    const fromSensor = state && state.attributes.thresholds;
+    return { low: 20, critical: 10, empty: 30, ...(fromSensor || {}), ...(this._config.thresholds || {}) };
   }
 
   _needsHistory() {
@@ -209,12 +209,12 @@ class BatteryWatchCard extends HTMLElement {
     const s = this._strings();
     const state = this._hass.states[this._config.entity];
     const rows = (state && state.attributes.detail) || [];
-    const seuils = this._thresholds();
-    const watch = rows.filter((r) => r.etat !== 'ok').length;
+    const thresholds = this._thresholds();
+    const watch = rows.filter((r) => r.state !== 'ok').length;
     // the entity name repeats the device name ("Battery watch (pile) Devices to
     // watch"); the card only needs to say which watch it shows
-    const etiquette = (state && state.attributes.etiquette) || '';
-    const title = this._config.title || (etiquette ? `Batteries — ${etiquette}` : 'Batteries');
+    const label = (state && state.attributes.label) || '';
+    const title = this._config.title || (label ? `Batteries — ${label}` : 'Batteries');
 
     const colour = watch === 0 ? 'var(--bw-ok)' : 'var(--bw-bad)';
     let html = `<ha-card><div class="${this._config.compact ? 'compact' : ''}">`;
@@ -237,14 +237,14 @@ class BatteryWatchCard extends HTMLElement {
         <span class="nm">${this._esc(s.empty)}</span></div></div></div>`;
     }
 
-    for (const modele of [...new Set(rows.map((r) => r.modele))]) {
-      const ofType = rows.filter((r) => r.modele === modele);
-      const levels = ofType.map((r) => r.niveau).filter((v) => typeof v === 'number');
-      const bad = ofType.filter((r) => r.etat === 'vide' || r.etat === 'hors_ligne').length;
-      const low = ofType.filter((r) => r.etat === 'bas' || r.etat === 'critique').length;
+    for (const model of [...new Set(rows.map((r) => r.model))]) {
+      const ofType = rows.filter((r) => r.model === model);
+      const levels = ofType.map((r) => r.level).filter((v) => typeof v === 'number');
+      const bad = ofType.filter((r) => r.state === 'empty' || r.state === 'offline').length;
+      const low = ofType.filter((r) => r.state === 'low' || r.state === 'critical').length;
 
       html += `<div class="type"><div class="type-head">
-        <span class="n">${this._esc(this._shortModel(modele))}</span>
+        <span class="n">${this._esc(this._shortModel(model))}</span>
         <span class="chip">${ofType.length} ${this._esc(s.followed)}</span>
         <div class="chips">`;
       if (levels.length) {
@@ -261,15 +261,15 @@ class BatteryWatchCard extends HTMLElement {
       html += `</div></div>`;
 
       for (const row of ofType) {
-        html += this._row(row, seuils, s);
+        html += this._row(row, thresholds, s);
       }
       html += `</div>`;
     }
 
-    const maj = state && state.attributes.maj;
-    html += `<div class="foot"><span>${this._esc(s.thresholds)} ${seuils.bas} % / ${seuils.critique} %`;
-    if (maj) {
-      html += ` · ${this._esc(s.updated)} ${this._esc(this._time(maj))}`;
+    const updated = state && state.attributes.updated;
+    html += `<div class="foot"><span>${this._esc(s.thresholds)} ${thresholds.low} % / ${thresholds.critical} %`;
+    if (updated) {
+      html += ` · ${this._esc(s.updated)} ${this._esc(this._time(updated))}`;
     }
     html += `</span>${this._spark()}</div>`;
 
@@ -289,24 +289,24 @@ class BatteryWatchCard extends HTMLElement {
     });
   }
 
-  _row(row, seuils, s) {
-    const off = row.etat === 'vide' || row.etat === 'hors_ligne';
-    const level = typeof row.niveau === 'number' ? row.niveau : row.derniere_valeur;
+  _row(row, thresholds, s) {
+    const off = row.state === 'empty' || row.state === 'offline';
+    const level = typeof row.level === 'number' ? row.level : row.last_value;
     const width = Math.max(0, Math.min(100, typeof level === 'number' ? level : 0));
-    const colour = STATE_COLOURS[row.etat] || STATE_COLOURS.ok;
+    const colour = STATE_COLOURS[row.state] || STATE_COLOURS.ok;
     const value = off
       ? `${this._esc(s.offline)} <span class="muted">· ${typeof level === 'number' ? Math.round(level) + ' %' : s.none}</span>`
       : `${Math.round(level)} %`;
-    const volt = row.tension && row.tension !== 'unknown' ? `${Number(row.tension).toFixed(2)} V` : '';
+    const volt = row.voltage && row.voltage !== 'unknown' ? `${Number(row.voltage).toFixed(2)} V` : '';
 
-    return `<div class="dev" data-entity="${this._esc(row.entite)}">
+    return `<div class="dev" data-entity="${this._esc(row.entity)}">
       <div class="lbl">
         <span class="dot" style="background:${colour}"></span>
-        <span class="nm">${this._esc(row.appareil)}</span>
+        <span class="nm">${this._esc(row.device)}</span>
         ${volt ? `<span class="volt">${volt}</span>` : ''}
       </div>
       <div class="val${off ? ' muted' : ''}">${value}</div>
-      <div class="track" style="--a:${seuils.bas}%;--b:${seuils.critique}%">
+      <div class="track" style="--a:${thresholds.low}%;--b:${thresholds.critical}%">
         <div class="fill" style="width:${width}%;background:${colour}${off ? ';opacity:.55' : ''}"></div>
       </div>
     </div>`;

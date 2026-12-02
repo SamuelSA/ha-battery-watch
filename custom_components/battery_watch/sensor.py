@@ -53,11 +53,11 @@ class BatteryWatchSensor(CoordinatorEntity[BatteryWatchCoordinator], SensorEntit
         """Return the rows the panel and the card read.
 
         The shape is the contract with the card: one row per battery sensor,
-        with `etat` in ok / bas / critique / vide / hors_ligne.
+        with `state` in ok / low / critical / empty / offline.
         """
         return {
             "detail": self.coordinator.data or [],
-            "seuils": self.coordinator.thresholds,
-            "etiquette": self.coordinator.label,
-            "maj": datetime.now(UTC).isoformat(timespec="seconds"),
+            "thresholds": self.coordinator.thresholds,
+            "label": self.coordinator.label,
+            "updated": datetime.now(UTC).isoformat(timespec="seconds"),
         }

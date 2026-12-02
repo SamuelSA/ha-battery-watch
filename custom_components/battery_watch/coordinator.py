@@ -61,15 +61,15 @@ class BatteryWatchCoordinator(DataUpdateCoordinator[list[dict]]):
         """Return the thresholds in force, as the panel and the card read them."""
         options = self.entry.options
         return {
-            "bas": int(options.get(CONF_LOW, DEFAULT_LOW)),
-            "critique": int(options.get(CONF_CRITICAL, DEFAULT_CRITICAL)),
-            "vide": int(options.get(CONF_EMPTY, DEFAULT_EMPTY)),
+            "low": int(options.get(CONF_LOW, DEFAULT_LOW)),
+            "critical": int(options.get(CONF_CRITICAL, DEFAULT_CRITICAL)),
+            "empty": int(options.get(CONF_EMPTY, DEFAULT_EMPTY)),
         }
 
     @property
     def attention(self) -> list[dict]:
         """Return the rows that are not `ok`."""
-        return [row for row in (self.data or []) if row["etat"] != "ok"]
+        return [row for row in (self.data or []) if row["state"] != "ok"]
 
     async def _async_update_data(self) -> list[dict]:
         """Read every battery sensor of the tagged devices."""
@@ -83,7 +83,7 @@ class BatteryWatchCoordinator(DataUpdateCoordinator[list[dict]]):
         devices = dr.async_get(self.hass)
         entities = er.async_get(self.hass)
         areas = ar.async_get(self.hass)
-        seuils = self.thresholds
+        thresholds = self.thresholds
         rows: list[dict] = []
 
         for device in devices.devices.values():
@@ -100,44 +100,44 @@ class BatteryWatchCoordinator(DataUpdateCoordinator[list[dict]]):
                 # `device_class` is only set when it has been overridden by the user
                 if (entity.device_class or entity.original_device_class) != BATTERY_DEVICE_CLASS:
                     continue
-                rows.append(self._row(entity.entity_id, label, device.model, seuils))
+                rows.append(self._row(entity.entity_id, label, device.model, thresholds))
 
-        rows.sort(key=lambda row: (row["modele"] or "", row["appareil"] or ""))
+        rows.sort(key=lambda row: (row["model"] or "", row["device"] or ""))
         return rows
 
-    def _row(self, entity_id: str, label: str, model: str | None, seuils: dict) -> dict:
+    def _row(self, entity_id: str, label: str, model: str | None, thresholds: dict) -> dict:
         """Read one battery sensor, falling back on the memo when it is silent."""
         state = self.hass.states.get(entity_id)
         row = {
-            "modele": model or "unknown",
-            "appareil": label,
-            "entite": entity_id,
-            "niveau": None,
-            "derniere_valeur": None,
-            "etat": "ok",
-            "tension": None,
+            "model": model or "unknown",
+            "device": label,
+            "entity": entity_id,
+            "level": None,
+            "last_value": None,
+            "state": "ok",
+            "voltage": None,
         }
 
         level = _as_float(state.state) if state else None
         if level is not None:
             self._memo[entity_id] = level
-            row["niveau"] = level
-            row["derniere_valeur"] = level
-            if level <= seuils["critique"]:
-                row["etat"] = "critique"
-            elif level <= seuils["bas"]:
-                row["etat"] = "bas"
+            row["level"] = level
+            row["last_value"] = level
+            if level <= thresholds["critical"]:
+                row["state"] = "critical"
+            elif level <= thresholds["low"]:
+                row["state"] = "low"
         else:
             last = self._memo.get(entity_id)
-            row["derniere_valeur"] = last
+            row["last_value"] = last
             if state is not None and last is not None:
                 silent_for = datetime.now(UTC) - state.last_changed
                 if silent_for > OFFLINE_AFTER:
-                    row["etat"] = "vide" if last <= seuils["vide"] else "hors_ligne"
+                    row["state"] = "empty" if last <= thresholds["empty"] else "offline"
 
         voltage = self.hass.states.get(_voltage_of(entity_id))
         if voltage is not None:
-            row["tension"] = voltage.state
+            row["voltage"] = voltage.state
         return row
 
 
