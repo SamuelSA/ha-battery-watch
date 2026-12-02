@@ -67,7 +67,7 @@ const STYLE = `
   .head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px; }
   .head ha-icon { color: var(--state-icon-color, #58a6ff); }
   .head .t { flex: 1; min-width: 0; }
-  .head .name { font-size: 15px; font-weight: 500; }
+  .head .name { font-size: 15px; font-weight: 500; color: var(--primary-text-color); }
   .head .sub { font-size: 11.5px; color: var(--secondary-text-color); margin-top: 2px; }
   .head .count { text-align: right; }
   .head .count b { font-size: 26px; line-height: 1; font-weight: 600; }
@@ -76,7 +76,7 @@ const STYLE = `
   .type { padding: 10px 16px 4px; }
   .type + .type { border-top: 1px solid var(--divider-color); }
   .type-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
-  .type-head .n { font-size: 12.5px; font-weight: 600; }
+  .type-head .n { font-size: 12.5px; font-weight: 600; color: var(--primary-text-color); }
   .chips { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
   .chip { font-size: 10.5px; padding: 1px 8px; border-radius: 99px;
           border: 1px solid var(--divider-color); color: var(--secondary-text-color); white-space: nowrap; }
@@ -87,7 +87,8 @@ const STYLE = `
          align-items: center; padding: 6px 0; cursor: pointer; }
   .dev + .dev { border-top: 1px solid var(--divider-color); }
   .dev:hover { background: var(--secondary-background-color); }
-  .dev .lbl { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; }
+  .dev .lbl { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px;
+              color: var(--primary-text-color); }
   .dev .lbl .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
   .dev .lbl .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dev .lbl .volt { font-size: 11px; color: var(--secondary-text-color); flex: 0 0 auto; }
