@@ -127,8 +127,10 @@ class BatteryWatchCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !config.entity) {
-      throw new Error('battery-watch-card: "entity" is required');
+    // `entity` is optional: only one sensor carries `detail`, so the card can
+    // find it. Naming it stays possible when several watches are installed.
+    if (!config) {
+      throw new Error('battery-watch-card: config is required');
     }
     this._config = { ...DEFAULTS, ...config };
     this._key = null;
@@ -144,7 +146,8 @@ class BatteryWatchCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    const state = hass.states[this._config.entity];
+    const id = this._entity();  // this._hass is already set above
+    const state = id ? hass.states[id] : undefined;
     // A battery level moves rarely: re-rendering on every state change of the
     // whole machine would redraw the card hundreds of times per hour for nothing.
     const key = state
@@ -165,13 +168,27 @@ class BatteryWatchCard extends HTMLElement {
     return STRINGS[lang.slice(0, 2)] || STRINGS.en;
   }
 
+  _entity() {
+    if (this._config.entity) {
+      return this._config.entity;
+    }
+    // pick the watch sensor: the only ones publishing a `detail` list
+    const candidates = Object.keys((this._hass && this._hass.states) || {})
+      .filter((id) => id.startsWith('sensor.'))
+      .filter((id) => Array.isArray(this._hass.states[id].attributes.detail));
+    const withRows = candidates.find((id) => this._hass.states[id].attributes.detail.length);
+    return withRows || candidates[0] || null;
+  }
+
   _rows() {
-    const state = this._hass && this._hass.states[this._config.entity];
+    const id = this._entity();
+    const state = id && this._hass && this._hass.states[id];
     return state ? state.attributes.detail || [] : [];
   }
 
   _thresholds() {
-    const state = this._hass.states[this._config.entity];
+    const id = this._entity();
+    const state = id ? this._hass.states[id] : undefined;
     const fromSensor = state && state.attributes.thresholds;
     return { low: 20, critical: 10, empty: 30, ...(fromSensor || {}), ...(this._config.thresholds || {}) };
   }
@@ -187,8 +204,12 @@ class BatteryWatchCard extends HTMLElement {
     this._history_at = Date.now();
     const days = this._config.history_days || 7;
     const start = new Date(Date.now() - days * 86400000).toISOString();
+    const id = this._entity();
+    if (!id) {
+      return;
+    }
     const path =
-      `history/period/${start}?filter_entity_id=${encodeURIComponent(this._config.entity)}` +
+      `history/period/${start}?filter_entity_id=${encodeURIComponent(id)}` +
       `&minimal_response&no_attributes`;
     try {
       const answer = await this._hass.callApi('GET', path);
@@ -208,7 +229,8 @@ class BatteryWatchCard extends HTMLElement {
       this.attachShadow({ mode: 'open' });
     }
     const s = this._strings();
-    const state = this._hass.states[this._config.entity];
+    const source = this._entity();
+    const state = source ? this._hass.states[source] : undefined;
     const rows = (state && state.attributes.detail) || [];
     const thresholds = this._thresholds();
     const watch = rows.filter((r) => r.state !== 'ok').length;

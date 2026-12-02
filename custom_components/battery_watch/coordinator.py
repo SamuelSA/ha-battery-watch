@@ -86,7 +86,9 @@ class BatteryWatchCoordinator(DataUpdateCoordinator[list[dict]]):
         thresholds = self.thresholds
         rows: list[dict] = []
 
-        for device in devices.devices.values():
+        # iterating the registry is the supported path; `registry.devices` as a
+        # mapping is deprecated and stops working in 2027.9
+        for device in devices:
             if self.label not in (device.labels or []):
                 continue
             name = device.name_by_user or device.name or device.id
