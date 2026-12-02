@@ -29,7 +29,8 @@ const STRINGS = {
     silent: 'muet',
     empty: 'aucun appareil étiqueté',
     no_watch: 'aucun capteur de veille trouvé',
-    no_watch_label: 'aucun capteur pour l’étiquette',
+    several_watches: 'veilles trouvées',
+    set_entity: 'précisez « entity » dans la carte',
     thresholds: 'seuils',
     updated: 'lecture',
     none: '—',
@@ -44,7 +45,8 @@ const STRINGS = {
     silent: 'silent',
     empty: 'no device labelled',
     no_watch: 'no battery watch sensor found',
-    no_watch_label: 'no sensor for label',
+    several_watches: 'watches found',
+    set_entity: 'set "entity" on the card',
     thresholds: 'thresholds',
     updated: 'read at',
     none: '—',
@@ -173,8 +175,9 @@ class BatteryWatchCard extends HTMLElement {
   }
 
   _entity() {
-    // 1. an explicit entity wins; 2. a label survives a delete/re-add of the
-    // entry, an entity id does not; 3. otherwise the only watch sensor is taken
+    // `entity` names the watch to show. Without it the card takes the only watch
+    // installed; with several it refuses to pick one, because showing a watch
+    // the user did not ask for is worse than showing nothing.
     const states = (this._hass && this._hass.states) || {};
     if (this._config.entity) {
       return this._config.entity;
@@ -182,13 +185,15 @@ class BatteryWatchCard extends HTMLElement {
     const candidates = Object.keys(states)
       .filter((id) => id.startsWith('sensor.'))
       .filter((id) => Array.isArray(states[id].attributes.detail));
-    if (this._config.label) {
-      // a label that matches nothing must NOT fall back to another watch:
-      // showing the wrong watch silently is worse than showing an error
-      return candidates.find((id) => states[id].attributes.label === this._config.label) || null;
-    }
-    const withRows = candidates.find((id) => states[id].attributes.detail.length);
-    return withRows || candidates[0] || null;
+    return candidates.length === 1 ? candidates[0] : null;
+  }
+
+  _ambiguity() {
+    /** Number of watch sensors found, to explain why nothing was picked. */
+    const states = (this._hass && this._hass.states) || {};
+    return Object.keys(states)
+      .filter((id) => id.startsWith('sensor.'))
+      .filter((id) => Array.isArray(states[id].attributes.detail)).length;
   }
 
   _rows() {
@@ -267,8 +272,9 @@ class BatteryWatchCard extends HTMLElement {
       </div>`;
 
     if (!state) {
-      const why = this._config.label
-        ? `${s.no_watch_label} « ${this._config.label} »`
+      const found = this._ambiguity();
+      const why = found > 1
+        ? `${found} ${s.several_watches} — ${s.set_entity}`
         : s.no_watch;
       html += `<div class="type"><div class="dev"><div class="lbl">
         <span class="nm">${this._esc(why)}</span></div></div></div>`;
