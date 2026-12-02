@@ -1,5 +1,7 @@
 # Battery watch
 
+<img src="brand/icon.png" width="96" alt="Battery watch icon" align="right">
+
 Follow the batteries of the devices you choose, in Home Assistant, with a single
 label. One sensor tells how many devices need attention, one card shows the
 detail, all of it installed together.
