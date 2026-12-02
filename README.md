@@ -84,25 +84,27 @@ One entry per label: a second entry cannot reuse a label already taken.
 ## Install
 
 Home Assistant has **no built-in way to install an integration from a git
-repository**. There are two paths, and only the second one uses a repository.
+repository** in versions before 2026.11. From 2026.11 on, the core **Marketplace**
+integration does exactly that, and it also removes a `custom_components/hacs`
+install on startup (it takes over HACS entries).
 
-### Without HACS
+### With the Marketplace (Home Assistant 2026.11 and later)
+
+1. Settings → Devices & services → **Marketplace**, connect it to a GitHub account
+2. add `https://github.com/SamuelSA/ha-battery-watch` as a custom repository,
+   category Integration
+3. install, restart if asked, then add the integration
+
+### Without the Marketplace
 
 1. copy `custom_components/battery_watch` into your `/config` directory
 2. restart Home Assistant
 3. Settings → Devices & services → Add integration → Battery watch
 
-### With HACS
+### With HACS (older Home Assistant versions)
 
-HACS is a third-party component, not part of Home Assistant, and it is the only
-thing that installs from a repository. Once it is installed:
-
-1. HACS → ⋮ → Custom repositories
-2. URL `https://github.com/SamuelSA/ha-battery-watch`, category **Integration**
-3. install, restart, then add the integration
-
-A custom repository needs nothing published to the HACS default list, but the
-repository does have to exist on GitHub: a local clone is invisible to HACS.
+HACS was the community store before the Marketplace existed. On 2026.11 and
+later it is obsolete: the Marketplace deletes its folder at startup.
 
 ## Status
 
