@@ -96,7 +96,9 @@ class BatteryWatchCoordinator(DataUpdateCoordinator[list[dict]]):
             for entity in er.async_entries_for_device(entities, device.id):
                 if entity.domain != "sensor":
                     continue
-                if entity.device_class != BATTERY_DEVICE_CLASS:
+                # the registry keeps the declared class in `original_device_class`:
+                # `device_class` is only set when it has been overridden by the user
+                if (entity.device_class or entity.original_device_class) != BATTERY_DEVICE_CLASS:
                     continue
                 rows.append(self._row(entity.entity_id, label, device.model, seuils))
 
