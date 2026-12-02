@@ -28,6 +28,8 @@ const STRINGS = {
     offline: 'hors ligne',
     silent: 'muet',
     empty: 'aucun appareil étiqueté',
+    no_watch: 'aucun capteur de veille trouvé',
+    no_watch_label: 'aucun capteur pour l’étiquette',
     thresholds: 'seuils',
     updated: 'lecture',
     none: '—',
@@ -41,6 +43,8 @@ const STRINGS = {
     offline: 'offline',
     silent: 'silent',
     empty: 'no device labelled',
+    no_watch: 'no battery watch sensor found',
+    no_watch_label: 'no sensor for label',
     thresholds: 'thresholds',
     updated: 'read at',
     none: '—',
@@ -179,10 +183,9 @@ class BatteryWatchCard extends HTMLElement {
       .filter((id) => id.startsWith('sensor.'))
       .filter((id) => Array.isArray(states[id].attributes.detail));
     if (this._config.label) {
-      const named = candidates.find((id) => states[id].attributes.label === this._config.label);
-      if (named) {
-        return named;
-      }
+      // a label that matches nothing must NOT fall back to another watch:
+      // showing the wrong watch silently is worse than showing an error
+      return candidates.find((id) => states[id].attributes.label === this._config.label) || null;
     }
     const withRows = candidates.find((id) => states[id].attributes.detail.length);
     return withRows || candidates[0] || null;
@@ -263,7 +266,13 @@ class BatteryWatchCard extends HTMLElement {
         </div>
       </div>`;
 
-    if (!rows.length) {
+    if (!state) {
+      const why = this._config.label
+        ? `${s.no_watch_label} « ${this._config.label} »`
+        : s.no_watch;
+      html += `<div class="type"><div class="dev"><div class="lbl">
+        <span class="nm">${this._esc(why)}</span></div></div></div>`;
+    } else if (!rows.length) {
       html += `<div class="type"><div class="dev"><div class="lbl">
         <span class="nm">${this._esc(s.empty)}</span></div></div></div>`;
     }
