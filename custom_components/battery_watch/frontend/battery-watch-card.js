@@ -48,19 +48,19 @@ const STRINGS = {
 };
 
 const STATE_COLOURS = {
-  ok: 'var(--piles-ok)',
-  bas: 'var(--piles-warn)',
-  critique: 'var(--piles-bad)',
-  vide: 'var(--piles-bad)',
-  hors_ligne: 'var(--piles-off)',
+  ok: 'var(--bw-ok)',
+  bas: 'var(--bw-warn)',
+  critique: 'var(--bw-bad)',
+  vide: 'var(--bw-bad)',
+  hors_ligne: 'var(--bw-off)',
 };
 
 const STYLE = `
   :host {
-    --piles-ok: var(--success-color, #43a047);
-    --piles-warn: var(--warning-color, #f9a825);
-    --piles-bad: var(--error-color, #e53935);
-    --piles-off: var(--disabled-text-color, #8a8f98);
+    --bw-ok: var(--success-color, #43a047);
+    --bw-warn: var(--warning-color, #f9a825);
+    --bw-bad: var(--error-color, #e53935);
+    --bw-off: var(--disabled-text-color, #8a8f98);
     display: block;
   }
   ha-card { overflow: hidden; }
@@ -81,7 +81,7 @@ const STYLE = `
   .chip { font-size: 10.5px; padding: 1px 8px; border-radius: 99px;
           border: 1px solid var(--divider-color); color: var(--secondary-text-color); white-space: nowrap; }
   .chip b { color: var(--primary-text-color); font-weight: 600; }
-  .chip.bad { border-color: var(--piles-bad); color: var(--piles-bad); }
+  .chip.bad { border-color: var(--bw-bad); color: var(--bw-bad); }
 
   .dev { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px;
          align-items: center; padding: 6px 0; cursor: pointer; }
@@ -93,7 +93,7 @@ const STYLE = `
   .dev .lbl .volt { font-size: 11px; color: var(--secondary-text-color); flex: 0 0 auto; }
   .dev .val { font-size: 12.5px; color: var(--secondary-text-color);
               font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .dev .val.muted { color: var(--piles-off); }
+  .dev .val.muted { color: var(--bw-off); }
   .dev .track { grid-column: 1 / -1; position: relative; height: 7px; border-radius: 99px;
                 background: var(--secondary-background-color); overflow: hidden; }
   .dev .fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; }
@@ -109,7 +109,7 @@ const STYLE = `
           border-top: 1px solid var(--divider-color);
           font-size: 11px; color: var(--secondary-text-color); }
   .spark { margin-left: auto; display: flex; align-items: flex-end; gap: 2px; height: 20px; }
-  .spark i { width: 3px; border-radius: 1px; background: var(--piles-ok); display: block; }
+  .spark i { width: 3px; border-radius: 1px; background: var(--bw-ok); display: block; }
 
   .compact .type { padding: 6px 16px 2px; }
   .compact .dev { padding: 3px 0; }
@@ -211,9 +211,12 @@ class BatteryWatchCard extends HTMLElement {
     const rows = (state && state.attributes.detail) || [];
     const seuils = this._thresholds();
     const watch = rows.filter((r) => r.etat !== 'ok').length;
-    const title = this._config.title || (state && state.attributes.friendly_name) || 'Piles';
+    // the entity name repeats the device name ("Battery watch (pile) Devices to
+    // watch"); the card only needs to say which watch it shows
+    const etiquette = (state && state.attributes.etiquette) || '';
+    const title = this._config.title || (etiquette ? `Batteries — ${etiquette}` : 'Batteries');
 
-    const colour = watch === 0 ? 'var(--piles-ok)' : 'var(--piles-bad)';
+    const colour = watch === 0 ? 'var(--bw-ok)' : 'var(--bw-bad)';
     let html = `<ha-card><div class="${this._config.compact ? 'compact' : ''}">`;
 
     html += `
@@ -322,7 +325,7 @@ class BatteryWatchCard extends HTMLElement {
     for (let i = 0; i < this._history.length; i += step) {
       const value = this._history[i];
       const height = Math.round(3 + (value / max) * 17);
-      const colour = value > 0 ? 'var(--piles-warn)' : 'var(--piles-ok)';
+      const colour = value > 0 ? 'var(--bw-warn)' : 'var(--bw-ok)';
       bars.push(`<i style="height:${height}px;background:${colour}"></i>`);
     }
     return `<div class="spark">${bars.join('')}</div>`;
