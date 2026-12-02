@@ -46,8 +46,11 @@ The Marketplace is the Home Assistant store: it installs an integration straight
 from a GitHub repository, without anything being published to a catalogue.
 
 1. **Settings → Marketplace**
-2. add `https://github.com/SamuelSA/ha-battery-watch`, category **Integration**
-3. install it, then restart Home Assistant if you are asked to
+2. connect a GitHub account when it offers to: the Marketplace then reads the API
+   with your quota instead of the anonymous one, shared by every client behind
+   the same address
+3. add `https://github.com/SamuelSA/ha-battery-watch`, category **Integration**
+4. install it, then restart Home Assistant if you are asked to
 
 ### 2. The integration
 
