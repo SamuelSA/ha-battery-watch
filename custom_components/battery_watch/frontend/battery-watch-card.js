@@ -1,0 +1,363 @@
+/**
+ * battery-watch-card — a Lovelace card for a battery-watch sensor.
+ *
+ * The card reads the sensor published by the battery_watch integration:
+ *   state    : number of devices needing attention
+ *   attributes.detail : one row per device
+ *     { modele, appareil, entite, niveau, derniere_valeur, etat, tension }
+ *   attributes.seuils : { bas, critique, vide }
+ *
+ * Nothing else is required. Rows appear and disappear with the label the sensor
+ * watches, so the card never needs a list of devices.
+ */
+
+const DEFAULTS = {
+  title: null,
+  show_history: true,
+  history_days: 7,
+  compact: false,
+};
+
+const STRINGS = {
+  fr: {
+    watch: 'à surveiller',
+    followed: 'suivies',
+    low: 'basse',
+    average: 'moyenne',
+    minimum: 'min',
+    offline: 'hors ligne',
+    silent: 'muet',
+    empty: 'aucun appareil étiqueté',
+    thresholds: 'seuils',
+    updated: 'lecture',
+    none: '—',
+  },
+  en: {
+    watch: 'to watch',
+    followed: 'tracked',
+    low: 'low',
+    average: 'average',
+    minimum: 'min',
+    offline: 'offline',
+    silent: 'silent',
+    empty: 'no device labelled',
+    thresholds: 'thresholds',
+    updated: 'read at',
+    none: '—',
+  },
+};
+
+const STATE_COLOURS = {
+  ok: 'var(--piles-ok)',
+  bas: 'var(--piles-warn)',
+  critique: 'var(--piles-bad)',
+  vide: 'var(--piles-bad)',
+  hors_ligne: 'var(--piles-off)',
+};
+
+const STYLE = `
+  :host {
+    --piles-ok: var(--success-color, #43a047);
+    --piles-warn: var(--warning-color, #f9a825);
+    --piles-bad: var(--error-color, #e53935);
+    --piles-off: var(--disabled-text-color, #8a8f98);
+    display: block;
+  }
+  ha-card { overflow: hidden; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px; }
+  .head ha-icon { color: var(--state-icon-color, #58a6ff); }
+  .head .t { flex: 1; min-width: 0; }
+  .head .name { font-size: 15px; font-weight: 500; }
+  .head .sub { font-size: 11.5px; color: var(--secondary-text-color); margin-top: 2px; }
+  .head .count { text-align: right; }
+  .head .count b { font-size: 26px; line-height: 1; font-weight: 600; }
+  .head .count span { display: block; font-size: 11px; color: var(--secondary-text-color); margin-top: 2px; }
+
+  .type { padding: 10px 16px 4px; }
+  .type + .type { border-top: 1px solid var(--divider-color); }
+  .type-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .type-head .n { font-size: 12.5px; font-weight: 600; }
+  .chips { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+  .chip { font-size: 10.5px; padding: 1px 8px; border-radius: 99px;
+          border: 1px solid var(--divider-color); color: var(--secondary-text-color); white-space: nowrap; }
+  .chip b { color: var(--primary-text-color); font-weight: 600; }
+  .chip.bad { border-color: var(--piles-bad); color: var(--piles-bad); }
+
+  .dev { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px;
+         align-items: center; padding: 6px 0; cursor: pointer; }
+  .dev + .dev { border-top: 1px solid var(--divider-color); }
+  .dev:hover { background: var(--secondary-background-color); }
+  .dev .lbl { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; }
+  .dev .lbl .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .dev .lbl .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev .lbl .volt { font-size: 11px; color: var(--secondary-text-color); flex: 0 0 auto; }
+  .dev .val { font-size: 12.5px; color: var(--secondary-text-color);
+              font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dev .val.muted { color: var(--piles-off); }
+  .dev .track { grid-column: 1 / -1; position: relative; height: 7px; border-radius: 99px;
+                background: var(--secondary-background-color); overflow: hidden; }
+  .dev .fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; }
+  .dev .track::before, .dev .track::after {
+    content: ''; position: absolute; top: 0; bottom: 0; width: 1px;
+    /* same colour as the card: the tick reads as a gap through the bar */
+    background: var(--card-background-color, #1a1d24); opacity: .9; z-index: 2;
+  }
+  .dev .track::before { left: var(--a, 20%); }
+  .dev .track::after { left: var(--b, 10%); }
+
+  .foot { display: flex; align-items: center; gap: 10px; padding: 9px 16px 11px;
+          border-top: 1px solid var(--divider-color);
+          font-size: 11px; color: var(--secondary-text-color); }
+  .spark { margin-left: auto; display: flex; align-items: flex-end; gap: 2px; height: 20px; }
+  .spark i { width: 3px; border-radius: 1px; background: var(--piles-ok); display: block; }
+
+  .compact .type { padding: 6px 16px 2px; }
+  .compact .dev { padding: 3px 0; }
+  .compact .track { height: 5px; }
+`;
+
+class BatteryWatchCard extends HTMLElement {
+  constructor() {
+    super();
+    this._config = { ...DEFAULTS };
+    this._history = null;
+    this._history_at = 0;
+    this._key = null;
+  }
+
+  setConfig(config) {
+    if (!config || !config.entity) {
+      throw new Error('battery-watch-card: "entity" is required');
+    }
+    this._config = { ...DEFAULTS, ...config };
+    this._key = null;
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: 'open' });
+    }
+  }
+
+  getCardSize() {
+    const rows = (this._rows() || []).length;
+    return 2 + rows;
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    const state = hass.states[this._config.entity];
+    // A battery level moves rarely: re-rendering on every state change of the
+    // whole machine would redraw the card hundreds of times per hour for nothing.
+    const key = state
+      ? `${state.state}|${JSON.stringify(state.attributes.detail || null)}`
+      : 'absent';
+    if (key === this._key) {
+      return;
+    }
+    this._key = key;
+    this._render();
+    if (this._config.show_history && this._needsHistory()) {
+      this._fetchHistory();
+    }
+  }
+
+  _strings() {
+    const lang = (this._hass && this._hass.language) || 'en';
+    return STRINGS[lang.slice(0, 2)] || STRINGS.en;
+  }
+
+  _rows() {
+    const state = this._hass && this._hass.states[this._config.entity];
+    return state ? state.attributes.detail || [] : [];
+  }
+
+  _thresholds() {
+    const state = this._hass.states[this._config.entity];
+    const fromSensor = state && state.attributes.seuils;
+    return { bas: 20, critique: 10, vide: 30, ...(fromSensor || {}), ...(this._config.thresholds || {}) };
+  }
+
+  _needsHistory() {
+    return Date.now() - this._history_at > 10 * 60 * 1000;
+  }
+
+  async _fetchHistory() {
+    if (!this._hass) {
+      return;
+    }
+    this._history_at = Date.now();
+    const days = this._config.history_days || 7;
+    const start = new Date(Date.now() - days * 86400000).toISOString();
+    const path =
+      `history/period/${start}?filter_entity_id=${encodeURIComponent(this._config.entity)}` +
+      `&minimal_response&no_attributes`;
+    try {
+      const answer = await this._hass.callApi('GET', path);
+      const series = (answer && answer[0]) || [];
+      this._history = series
+        .map((point) => Number(point.state))
+        .filter((value) => !Number.isNaN(value));
+      this._render();
+    } catch (err) {
+      // history is a nicety: a recorder that is off must not break the card
+      this._history = null;
+    }
+  }
+
+  _render() {
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: 'open' });
+    }
+    const s = this._strings();
+    const state = this._hass.states[this._config.entity];
+    const rows = (state && state.attributes.detail) || [];
+    const seuils = this._thresholds();
+    const watch = rows.filter((r) => r.etat !== 'ok').length;
+    const title = this._config.title || (state && state.attributes.friendly_name) || 'Piles';
+
+    const colour = watch === 0 ? 'var(--piles-ok)' : 'var(--piles-bad)';
+    let html = `<ha-card><div class="${this._config.compact ? 'compact' : ''}">`;
+
+    html += `
+      <div class="head">
+        <ha-icon icon="mdi:battery-heart-variant"></ha-icon>
+        <div class="t">
+          <div class="name">${this._esc(title)}</div>
+          <div class="sub">${rows.length} ${this._esc(s.followed)}</div>
+        </div>
+        <div class="count">
+          <b style="color:${colour}">${watch}</b>
+          <span>${this._esc(s.watch)}</span>
+        </div>
+      </div>`;
+
+    if (!rows.length) {
+      html += `<div class="type"><div class="dev"><div class="lbl">
+        <span class="nm">${this._esc(s.empty)}</span></div></div></div>`;
+    }
+
+    for (const modele of [...new Set(rows.map((r) => r.modele))]) {
+      const ofType = rows.filter((r) => r.modele === modele);
+      const levels = ofType.map((r) => r.niveau).filter((v) => typeof v === 'number');
+      const bad = ofType.filter((r) => r.etat === 'vide' || r.etat === 'hors_ligne').length;
+      const low = ofType.filter((r) => r.etat === 'bas' || r.etat === 'critique').length;
+
+      html += `<div class="type"><div class="type-head">
+        <span class="n">${this._esc(this._shortModel(modele))}</span>
+        <span class="chip">${ofType.length} ${this._esc(s.followed)}</span>
+        <div class="chips">`;
+      if (levels.length) {
+        const avg = levels.reduce((a, b) => a + b, 0) / levels.length;
+        html += `<span class="chip">${this._esc(s.average)} <b>${Math.round(avg)} %</b></span>`;
+        html += `<span class="chip">${this._esc(s.minimum)} <b>${Math.round(Math.min(...levels))} %</b></span>`;
+      }
+      if (low) {
+        html += `<span class="chip">${low} ${this._esc(s.low)}${low > 1 ? 's' : ''}</span>`;
+      }
+      if (bad) {
+        html += `<span class="chip bad">${bad} ${this._esc(s.offline)}</span>`;
+      }
+      html += `</div></div>`;
+
+      for (const row of ofType) {
+        html += this._row(row, seuils, s);
+      }
+      html += `</div>`;
+    }
+
+    const maj = state && state.attributes.maj;
+    html += `<div class="foot"><span>${this._esc(s.thresholds)} ${seuils.bas} % / ${seuils.critique} %`;
+    if (maj) {
+      html += ` · ${this._esc(s.updated)} ${this._esc(this._time(maj))}`;
+    }
+    html += `</span>${this._spark()}</div>`;
+
+    html += `</div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style>${html}`;
+
+    this.shadowRoot.querySelectorAll('.dev[data-entity]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this.dispatchEvent(
+          new CustomEvent('hass-more-info', {
+            bubbles: true,
+            composed: true,
+            detail: { entityId: el.dataset.entity },
+          })
+        );
+      });
+    });
+  }
+
+  _row(row, seuils, s) {
+    const off = row.etat === 'vide' || row.etat === 'hors_ligne';
+    const level = typeof row.niveau === 'number' ? row.niveau : row.derniere_valeur;
+    const width = Math.max(0, Math.min(100, typeof level === 'number' ? level : 0));
+    const colour = STATE_COLOURS[row.etat] || STATE_COLOURS.ok;
+    const value = off
+      ? `${this._esc(s.offline)} <span class="muted">· ${typeof level === 'number' ? Math.round(level) + ' %' : s.none}</span>`
+      : `${Math.round(level)} %`;
+    const volt = row.tension && row.tension !== 'unknown' ? `${Number(row.tension).toFixed(2)} V` : '';
+
+    return `<div class="dev" data-entity="${this._esc(row.entite)}">
+      <div class="lbl">
+        <span class="dot" style="background:${colour}"></span>
+        <span class="nm">${this._esc(row.appareil)}</span>
+        ${volt ? `<span class="volt">${volt}</span>` : ''}
+      </div>
+      <div class="val${off ? ' muted' : ''}">${value}</div>
+      <div class="track" style="--a:${seuils.bas}%;--b:${seuils.critique}%">
+        <div class="fill" style="width:${width}%;background:${colour}${off ? ';opacity:.55' : ''}"></div>
+      </div>
+    </div>`;
+  }
+
+  _spark() {
+    if (!this._config.show_history) {
+      return '';
+    }
+    if (!this._history || !this._history.length) {
+      return '';
+    }
+    const max = Math.max(1, ...this._history);
+    const step = Math.max(1, Math.ceil(this._history.length / 28));
+    const bars = [];
+    for (let i = 0; i < this._history.length; i += step) {
+      const value = this._history[i];
+      const height = Math.round(3 + (value / max) * 17);
+      const colour = value > 0 ? 'var(--piles-warn)' : 'var(--piles-ok)';
+      bars.push(`<i style="height:${height}px;background:${colour}"></i>`);
+    }
+    return `<div class="spark">${bars.join('')}</div>`;
+  }
+
+  _shortModel(model) {
+    // vendor models often read "TIMMERFLOTTE temp/hmd sensor": keep the trade
+    // name, drop the capability suffix that repeats on every block
+    const cut = String(model || '').split(/\s+/)[0];
+    return cut || String(model || '');
+  }
+
+  _time(iso) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) {
+      return iso;
+    }
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  _esc(text) {
+    return String(text === undefined || text === null ? '' : text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+}
+
+customElements.define('battery-watch-card', BatteryWatchCard);
+
+window.customCards = window.customCards || [];
+window.customCards.push({
+  type: 'battery-watch-card',
+  name: 'Battery watch',
+  description: 'Battery watch: one row per device, one block per device model.',
+});

@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Veille des piles",
+        "description": "Étiquette les appareils à suivre avec le libellé ci-dessous. Une veille par étiquette.",
+        "data": {
+          "label": "Étiquette",
+          "low": "Seuil bas",
+          "critical": "Seuil critique",
+          "empty": "Probablement vidée sous",
+          "interval": "Intervalle de lecture",
+          "notify_service": "Service de notification (facultatif)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Une veille utilise déjà cette étiquette."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options de la veille des piles",
+        "data": {
+          "label": "Étiquette",
+          "low": "Seuil bas",
+          "critical": "Seuil critique",
+          "empty": "Probablement vidée sous",
+          "interval": "Intervalle de lecture",
+          "notify_service": "Service de notification (facultatif)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "attention": {
+        "name": "Appareils à surveiller"
+      }
+    }
+  }
+}

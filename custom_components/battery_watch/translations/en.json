@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Battery watch",
+        "description": "Tag the devices to follow with the label below. One watch per label.",
+        "data": {
+          "label": "Label",
+          "low": "Low threshold",
+          "critical": "Critical threshold",
+          "empty": "Likely empty below",
+          "interval": "Refresh interval",
+          "notify_service": "Notification service (optional)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "A watch already uses this label."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Battery watch options",
+        "data": {
+          "label": "Label",
+          "low": "Low threshold",
+          "critical": "Critical threshold",
+          "empty": "Likely empty below",
+          "interval": "Refresh interval",
+          "notify_service": "Notification service (optional)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "attention": {
+        "name": "Devices to watch"
+      }
+    }
+  }
+}
