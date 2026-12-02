@@ -86,9 +86,10 @@ class BatteryWatchCoordinator(DataUpdateCoordinator[list[dict]]):
         thresholds = self.thresholds
         rows: list[dict] = []
 
-        # iterating the registry is the supported path; `registry.devices` as a
-        # mapping is deprecated and stops working in 2027.9
-        for device in devices:
+        # `registry.devices` used as a mapping is deprecated (gone in 2027.9);
+        # iterating it is the supported form, and async_get_devices() with no
+        # filter returns nothing
+        for device in devices.devices:
             if self.label not in (device.labels or []):
                 continue
             name = device.name_by_user or device.name or device.id

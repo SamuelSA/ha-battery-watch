@@ -169,14 +169,22 @@ class BatteryWatchCard extends HTMLElement {
   }
 
   _entity() {
+    // 1. an explicit entity wins; 2. a label survives a delete/re-add of the
+    // entry, an entity id does not; 3. otherwise the only watch sensor is taken
+    const states = (this._hass && this._hass.states) || {};
     if (this._config.entity) {
       return this._config.entity;
     }
-    // pick the watch sensor: the only ones publishing a `detail` list
-    const candidates = Object.keys((this._hass && this._hass.states) || {})
+    const candidates = Object.keys(states)
       .filter((id) => id.startsWith('sensor.'))
-      .filter((id) => Array.isArray(this._hass.states[id].attributes.detail));
-    const withRows = candidates.find((id) => this._hass.states[id].attributes.detail.length);
+      .filter((id) => Array.isArray(states[id].attributes.detail));
+    if (this._config.label) {
+      const named = candidates.find((id) => states[id].attributes.label === this._config.label);
+      if (named) {
+        return named;
+      }
+    }
+    const withRows = candidates.find((id) => states[id].attributes.detail.length);
     return withRows || candidates[0] || null;
   }
 
